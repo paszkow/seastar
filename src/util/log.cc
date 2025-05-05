@@ -357,6 +357,15 @@ logger::do_log(log_level level, log_writer& writer) {
         it = print_once(it);
         *it++ = '\n';
         *_out << buf.view();
+
+        if (level == log_level::error) {
+            *_out << "*** backtrace begin ***" << '\n';
+            local_tracer->foreach_pop([this] (auto& msg) {
+                *(this->_out) << msg << '\n';
+            });
+            *_out << "*** backtrace end ***" << '\n';
+        }
+
         _out->flush();
     }
     if (is_syslog_enabled) {
@@ -378,6 +387,14 @@ logger::do_log(log_level level, log_writer& writer) {
         //       still means the problem can happen, just less frequently).
         // syslog() interprets % characters, so send msg as a parameter
         syslog(level_map[int(level)], "%s", buf.data());
+
+        if (level == log_level::error) {
+            syslog(LOG_DEBUG, "%s", "*** backtrace begin ***");
+            local_tracer->foreach_pop([] (auto& msg) {
+                syslog(LOG_DEBUG, "%s", msg.data());
+            });
+            syslog(LOG_DEBUG, "%s", "*** backtrace end ***");
+        }
     }
 }
 

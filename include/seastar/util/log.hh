@@ -26,6 +26,7 @@
 #include <seastar/core/lowres_clock.hh>
 #include <seastar/util/std-compat.hh>
 #include <seastar/util/modules.hh>
+#include <seastar/util/tracer.hh>
 
 #ifndef SEASTAR_MODULE
 #include <concepts>
@@ -45,6 +46,8 @@
 namespace seastar {
 
 SEASTAR_MODULE_EXPORT_BEGIN
+
+extern __thread tracer* local_tracer;
 
 /// \brief log level used with \see {logger}
 /// used with the logger.do_log method.
@@ -283,6 +286,9 @@ public:
     ///
     template <typename... Args>
     void log(log_level level, format_info_t<Args...> fmt, Args&&... args) noexcept {
+        if (local_tracer) {
+            local_tracer->write(fmt.format, args...);
+        }
         if (is_enabled(level)) {
             try {
                 lambda_log_writer writer([&] (internal::log_buf::inserter_iterator it) {
@@ -315,6 +321,9 @@ public:
     ///
     template <typename... Args>
     void log(log_level level, rate_limit& rl, format_info_t<Args...> fmt, Args&&... args) noexcept {
+        if (local_tracer && rl.check()) {
+            local_tracer->write(fmt.format, args...);
+        }
         if (is_enabled(level) && rl.check()) {
             try {
                 lambda_log_writer writer([&] (internal::log_buf::inserter_iterator it) {
